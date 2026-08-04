@@ -1,50 +1,64 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-# Остановка скрипта при любой ошибке
-set -e
+set -euo pipefail
 
-# Имя вашего сервиса в systemd
 SERVICE_NAME="tg-vk-bridge"
 
-# Получаем абсолютный путь к текущей папке проекта
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 USER_NAME="$(whoami)"
 
-# Проверяем наличие виртуального окружения
-if [ -f "$PROJECT_DIR/.venv/bin/python" ]; then
-    PYTHON_EXEC="$PROJECT_DIR/.venv/bin/python"
-elif [ -f "$PROJECT_DIR/venv/bin/python" ]; then
-    PYTHON_EXEC="$PROJECT_DIR/venv/bin/python"
-else
-    # Если venv нет, используем системный python3
-    PYTHON_EXEC="$(which python3)"
-fi
+VENV_DIR="$PROJECT_DIR/.venv"
+PYTHON_VERSION="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+
+PYTHON_EXEC="$VENV_DIR/bin/python"
+PIP_EXEC="$VENV_DIR/bin/pip"
 
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 
 echo "=========================================="
-echo " Настройка systemd сервиса: $SERVICE_NAME"
+echo "Установка $SERVICE_NAME"
 echo "=========================================="
-echo "Путь к проекту: $PROJECT_DIR"
-echo "Исполнитель Python: $PYTHON_EXEC"
-echo "Пользователь: $USER_NAME"
-echo "------------------------------------------"
 
-# Проверка на наличие main.py
 if [ ! -f "$PROJECT_DIR/main.py" ]; then
-    echo "[Ошибка] Файл main.py не найден в папке $PROJECT_DIR!"
+    echo "Ошибка: main.py не найден."
     exit 1
 fi
 
-# Проверка на наличие .env
-if [ ! -f "$PROJECT_DIR/.env" ]; then
-    echo "[Предупреждение] Файл .env не найден! Убедитесь, что вы создали его перед запуском."
+echo
+echo "Устанавливаем системные зависимости..."
+
+sudo apt update
+
+sudo apt install -y \
+    python3 \
+    python3-pip \
+    "python${PYTHON_VERSION}-venv"
+
+echo
+echo "Удаляем старое виртуальное окружение..."
+rm -rf "$VENV_DIR"
+
+echo
+echo "Создаем виртуальное окружение..."
+python3 -m venv "$VENV_DIR"
+
+echo
+echo "Обновляем pip..."
+"$PYTHON_EXEC" -m pip install --upgrade pip setuptools wheel
+
+if [ -f "$PROJECT_DIR/requirements.txt" ]; then
+    echo
+    echo "Устанавливаем зависимости проекта..."
+    "$PIP_EXEC" install -r "$PROJECT_DIR/requirements.txt"
+else
+    echo
+    echo "Предупреждение: requirements.txt не найден."
 fi
 
-# Генерируем .service файл
-echo "Создание сервисного файла в $SERVICE_FILE..."
+echo
+echo "Создаем systemd сервис..."
 
-sudo bash -c "cat <<EOF > $SERVICE_FILE
+sudo tee "$SERVICE_FILE" >/dev/null <<EOF
 [Unit]
 Description=Telegram to VK Sync Bridge Bot
 After=network.target
@@ -60,22 +74,24 @@ Environment=PYTHONUNBUFFERED=1
 
 [Install]
 WantedBy=multi-user.target
-EOF"
+EOF
 
-# Перезагружаем конфигурацию systemd и запускаем сервис
-echo "Перезагрузка конфигурации systemd..."
+echo
+echo "Перезагружаем systemd..."
+
 sudo systemctl daemon-reload
-
-echo "Включение автозапуска сервиса при загрузке системы..."
 sudo systemctl enable "$SERVICE_NAME"
-
-echo "Запуск сервиса..."
 sudo systemctl restart "$SERVICE_NAME"
 
-echo "------------------------------------------"
-echo "[Успех] Сервис $SERVICE_NAME успешно установлен и запущен!"
-echo "Статус сервиса можно проверить командой:"
-echo "  sudo systemctl status $SERVICE_NAME"
-echo "Логи работы можно посмотреть командой:"
-echo "  sudo journalctl -u $SERVICE_NAME -f"
+echo
 echo "=========================================="
+echo "Готово!"
+echo "=========================================="
+
+echo
+echo "Статус:"
+echo "sudo systemctl status $SERVICE_NAME"
+
+echo
+echo "Логи:"
+echo "sudo journalctl -u $SERVICE_NAME -f"
