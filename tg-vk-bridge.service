@@ -1,0 +1,43 @@
+[Unit]
+Description=Telegram to VK Sync Bridge Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tg-vk-bridge
+Group=tg-vk-bridge
+WorkingDirectory=/tmp
+ExecStart=/opt/tg-vk-bridge/.venv/bin/python /opt/tg-vk-bridge/main.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=25
+KillSignal=SIGTERM
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+# Базовая изоляция сервиса
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+UMask=0077
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

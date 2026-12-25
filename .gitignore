@@ -1,18 +1,7 @@
-# Python
 __pycache__/
 *.py[cod]
-*.so
-
-# Virtual environment
-venv/
+*.pyo
 .venv/
-
-# Environment variables
 .env
-
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
+*.bak
+.pytest_cache/
